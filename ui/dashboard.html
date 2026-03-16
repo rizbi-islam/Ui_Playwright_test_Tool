@@ -1,0 +1,794 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>QA Command Center</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Space+Mono:wght@400;700&family=DM+Sans:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+<style>
+:root {
+  --bg:        #0d0f14;
+  --surface:   #141720;
+  --surface2:  #1c2030;
+  --surface3:  #242840;
+  --border:    #2a2f45;
+  --accent:    #4f9cf9;
+  --accent2:   #7c5cfc;
+  --green:     #22d3a0;
+  --red:       #ff4d6d;
+  --amber:     #f59e0b;
+  --txt:       #e2e8f0;
+  --txt2:      #8892aa;
+  --txt3:      #4a5568;
+  --mono:      'Space Mono', monospace;
+  --sans:      'DM Sans', sans-serif;
+  --radius:    10px;
+  --glow:      0 0 20px rgba(79,156,249,0.15);
+}
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+html, body { height: 100%; background: var(--bg); color: var(--txt); font-family: var(--sans); overflow: hidden; }
+
+/* ── Layout ── */
+.shell { display: grid; grid-template-columns: 220px 1fr; grid-template-rows: 56px 1fr; height: 100vh; }
+.topbar {
+  grid-column: 1/-1;
+  background: var(--surface);
+  border-bottom: 1px solid var(--border);
+  display: flex; align-items: center; gap: 16px; padding: 0 24px;
+}
+.topbar-logo { font-family: var(--mono); font-size: 13px; color: var(--accent); letter-spacing: 2px; }
+.topbar-logo span { color: var(--accent2); }
+.topbar-sep { flex: 1; }
+.status-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--green); animation: pulse 2s infinite; }
+.status-dot.running { background: var(--amber); }
+@keyframes pulse { 0%,100%{opacity:1} 50%{opacity:.4} }
+.topbar-status { font-size: 12px; color: var(--txt2); display: flex; align-items: center; gap: 8px; }
+
+.sidebar {
+  background: var(--surface);
+  border-right: 1px solid var(--border);
+  padding: 16px 0;
+  display: flex; flex-direction: column; gap: 2px;
+  overflow-y: auto;
+}
+.nav-section { padding: 8px 16px 4px; font-size: 10px; color: var(--txt3); letter-spacing: 1.5px; font-weight: 700; text-transform: uppercase; }
+.nav-item {
+  display: flex; align-items: center; gap: 10px;
+  padding: 9px 16px; font-size: 13px; color: var(--txt2);
+  cursor: pointer; border-left: 3px solid transparent;
+  transition: all .15s; user-select: none;
+}
+.nav-item:hover { color: var(--txt); background: var(--surface2); }
+.nav-item.active { color: var(--accent); border-left-color: var(--accent); background: rgba(79,156,249,.08); }
+.nav-item .icon { width: 16px; text-align: center; font-size: 14px; }
+.nav-badge { margin-left: auto; background: var(--surface3); color: var(--txt2); padding: 1px 7px; border-radius: 99px; font-size: 10px; font-family: var(--mono); }
+
+.main {
+  overflow-y: auto; padding: 28px 32px;
+  display: flex; flex-direction: column; gap: 24px;
+}
+
+/* ── Cards ── */
+.card {
+  background: var(--surface); border: 1px solid var(--border);
+  border-radius: var(--radius); padding: 20px 24px;
+}
+.card-title { font-size: 11px; font-weight: 700; letter-spacing: 1.5px; text-transform: uppercase; color: var(--txt2); margin-bottom: 16px; }
+
+/* ── Stats row ── */
+.stats-row { display: grid; grid-template-columns: repeat(5,1fr); gap: 14px; }
+.stat-card {
+  background: var(--surface2); border: 1px solid var(--border);
+  border-radius: var(--radius); padding: 18px 16px; text-align: center;
+  transition: border-color .2s;
+}
+.stat-card:hover { border-color: var(--accent); }
+.stat-num { font-family: var(--mono); font-size: 28px; font-weight: 700; line-height: 1; }
+.stat-lbl { font-size: 11px; color: var(--txt2); margin-top: 6px; text-transform: uppercase; letter-spacing: 1px; }
+.c-blue   { color: var(--accent); }
+.c-green  { color: var(--green); }
+.c-red    { color: var(--red); }
+.c-amber  { color: var(--amber); }
+.c-purple { color: var(--accent2); }
+
+/* ── Run panel ── */
+.run-panel { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; }
+.run-group { display: flex; flex-direction: column; gap: 10px; }
+.run-label { font-size: 12px; color: var(--txt2); font-weight: 600; }
+
+.seg-ctrl { display: flex; gap: 4px; background: var(--surface3); padding: 4px; border-radius: 8px; }
+.seg-btn {
+  flex: 1; padding: 7px 0; border: none; border-radius: 6px; background: transparent;
+  color: var(--txt2); font-family: var(--sans); font-size: 12px; font-weight: 600;
+  cursor: pointer; transition: all .15s;
+}
+.seg-btn.active { background: var(--accent); color: #fff; box-shadow: 0 2px 8px rgba(79,156,249,.3); }
+.seg-btn:hover:not(.active) { color: var(--txt); }
+
+input, select {
+  background: var(--surface3); border: 1px solid var(--border);
+  border-radius: 8px; padding: 9px 12px; color: var(--txt);
+  font-family: var(--sans); font-size: 13px; width: 100%;
+  transition: border-color .15s; outline: none;
+}
+input:focus, select:focus { border-color: var(--accent); }
+select option { background: var(--surface3); }
+
+.run-options { display: flex; align-items: center; gap: 16px; }
+.toggle-wrap { display: flex; align-items: center; gap: 8px; cursor: pointer; font-size: 13px; color: var(--txt2); }
+.toggle { width: 36px; height: 20px; border-radius: 99px; background: var(--surface3); position: relative; transition: background .2s; }
+.toggle.on { background: var(--accent); }
+.toggle::after { content:''; position:absolute; top:2px; left:2px; width:16px; height:16px; border-radius:50%; background:#fff; transition:left .2s; }
+.toggle.on::after { left:18px; }
+
+.btn-run {
+  padding: 11px 32px; border: none; border-radius: 8px;
+  background: linear-gradient(135deg, var(--accent), var(--accent2));
+  color: #fff; font-family: var(--sans); font-size: 14px; font-weight: 700;
+  cursor: pointer; transition: opacity .15s, transform .1s;
+  box-shadow: 0 4px 16px rgba(79,156,249,.25);
+  display: flex; align-items: center; gap: 8px;
+}
+.btn-run:hover { opacity: .9; transform: translateY(-1px); }
+.btn-run:active { transform: translateY(0); }
+.btn-run:disabled { opacity: .4; cursor: not-allowed; transform: none; }
+
+.btn-sm {
+  padding: 6px 14px; border: 1px solid var(--border); border-radius: 6px;
+  background: var(--surface3); color: var(--txt2); font-size: 12px;
+  cursor: pointer; transition: all .15s; font-family: var(--sans); font-weight: 600;
+}
+.btn-sm:hover { border-color: var(--accent); color: var(--accent); }
+
+/* ── Terminal ── */
+.terminal {
+  background: #080a10; border: 1px solid var(--border);
+  border-radius: var(--radius); padding: 16px;
+  font-family: var(--mono); font-size: 12px; line-height: 1.7;
+  color: #c0cfe8; min-height: 280px; max-height: 340px;
+  overflow-y: auto; white-space: pre-wrap; word-break: break-all;
+  position: relative;
+}
+.terminal .prompt { color: var(--accent); }
+.terminal .pass  { color: var(--green); }
+.terminal .fail  { color: var(--red); }
+.terminal .skip  { color: var(--amber); }
+.terminal .err   { color: #ff8fa3; }
+.terminal .info  { color: var(--txt2); }
+.term-toolbar { display: flex; align-items: center; justify-content: space-between; margin-bottom: 10px; }
+.term-dots { display: flex; gap: 6px; }
+.term-dot { width: 12px; height: 12px; border-radius: 50%; }
+.td-red{background:#ff5f56} .td-amber{background:#ffbd2e} .td-green{background:#27c93f}
+.term-title { font-size: 11px; color: var(--txt3); font-family: var(--mono); }
+.spinner { display: inline-block; width: 12px; height: 12px; border: 2px solid var(--surface3); border-top-color: var(--amber); border-radius: 50%; animation: spin .7s linear infinite; }
+@keyframes spin { to { transform: rotate(360deg); } }
+
+/* ── Test table ── */
+.tbl-wrap { overflow-x: auto; }
+table { width: 100%; border-collapse: collapse; font-size: 13px; }
+thead th {
+  background: var(--surface2); padding: 10px 14px;
+  text-align: left; font-size: 11px; font-weight: 700;
+  color: var(--txt2); letter-spacing: 1px; text-transform: uppercase;
+  position: sticky; top: 0;
+}
+tbody tr { border-bottom: 1px solid var(--border); transition: background .1s; }
+tbody tr:hover { background: var(--surface2); }
+td { padding: 10px 14px; vertical-align: middle; }
+
+.badge {
+  display: inline-flex; align-items: center; padding: 3px 10px;
+  border-radius: 99px; font-size: 11px; font-weight: 700;
+  text-transform: uppercase; letter-spacing: .5px;
+}
+.b-yes  { background: rgba(34,211,160,.15); color: var(--green); }
+.b-no   { background: rgba(255,77,109,.12); color: var(--red); }
+.b-p1   { background: rgba(255,77,109,.12); color: var(--red); }
+.b-p2   { background: rgba(245,158,11,.12); color: var(--amber); }
+.b-p3   { background: rgba(79,156,249,.12); color: var(--accent); }
+.suite-tag {
+  display: inline-flex; align-items: center; padding: 2px 8px;
+  border-radius: 99px; font-size: 10px; font-weight: 700;
+  background: rgba(124,92,252,.15); color: var(--accent2);
+  margin: 1px; text-transform: uppercase; letter-spacing: .5px;
+}
+.tc-id { font-family: var(--mono); font-size: 12px; color: var(--accent); }
+.run-toggle-btn {
+  padding: 4px 12px; border-radius: 6px; border: none;
+  font-size: 11px; font-weight: 700; cursor: pointer; transition: all .15s;
+  font-family: var(--sans);
+}
+.run-toggle-btn.yes { background: rgba(34,211,160,.15); color: var(--green); }
+.run-toggle-btn.no  { background: rgba(255,77,109,.12); color: var(--red); }
+.run-toggle-btn:hover { filter: brightness(1.2); }
+
+/* ── Reports ── */
+.reports-list { display: flex; flex-direction: column; gap: 8px; }
+.report-row {
+  display: flex; align-items: center; gap: 14px;
+  padding: 12px 16px; border: 1px solid var(--border);
+  border-radius: 8px; background: var(--surface2); transition: border-color .15s;
+}
+.report-row:hover { border-color: var(--accent); }
+.report-icon { font-size: 20px; }
+.report-name { font-family: var(--mono); font-size: 12px; color: var(--txt2); }
+.report-label { font-size: 13px; font-weight: 600; }
+.report-actions { margin-left: auto; display: flex; gap: 8px; }
+
+/* ── Page sections ── */
+.page { display: none; flex-direction: column; gap: 24px; }
+.page.active { display: flex; }
+
+/* ── Suite filter bar ── */
+.filter-bar { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 4px; }
+.filter-chip {
+  padding: 5px 14px; border: 1px solid var(--border); border-radius: 99px;
+  background: transparent; color: var(--txt2); font-size: 12px; font-weight: 600;
+  cursor: pointer; transition: all .15s; font-family: var(--sans);
+}
+.filter-chip.active { background: var(--accent); color: #fff; border-color: var(--accent); }
+.filter-chip:hover:not(.active) { border-color: var(--accent); color: var(--accent); }
+
+/* ── Scrollbars ── */
+::-webkit-scrollbar { width: 6px; height: 6px; }
+::-webkit-scrollbar-track { background: transparent; }
+::-webkit-scrollbar-thumb { background: var(--border); border-radius: 3px; }
+
+/* ── Animations ── */
+.fade-in { animation: fadeIn .25s ease; }
+@keyframes fadeIn { from{opacity:0;transform:translateY(6px)} to{opacity:1;transform:none} }
+.loading-shimmer {
+  background: linear-gradient(90deg, var(--surface2) 25%, var(--surface3) 50%, var(--surface2) 75%);
+  background-size: 200% 100%; animation: shimmer 1.5s infinite;
+  border-radius: 4px; height: 14px;
+}
+@keyframes shimmer { to { background-position: -200% 0; } }
+</style>
+</head>
+<body>
+<div class="shell">
+
+  <!-- ── Top Bar ────────────────────────────────────────────────── -->
+  <header class="topbar">
+    <div class="topbar-logo">QA<span>.</span>CMD</div>
+    <div style="font-size:12px;color:var(--txt2);padding-left:8px;border-left:1px solid var(--border)">Excel-Driven Automation</div>
+    <div class="topbar-sep"></div>
+    <div class="topbar-status">
+      <div class="status-dot" id="statusDot"></div>
+      <span id="statusText">Idle</span>
+    </div>
+    <div style="font-family:var(--mono);font-size:11px;color:var(--txt3);padding-left:16px" id="clockEl"></div>
+  </header>
+
+  <!-- ── Sidebar ───────────────────────────────────────────────── -->
+  <nav class="sidebar">
+    <div class="nav-section">Main</div>
+    <div class="nav-item active" data-page="dashboard" onclick="switchPage(this)">
+      <span class="icon">⚡</span> Dashboard
+    </div>
+    <div class="nav-item" data-page="runner" onclick="switchPage(this)">
+      <span class="icon">▶</span> Test Runner
+    </div>
+    <div class="nav-section" style="margin-top:12px">Tests</div>
+    <div class="nav-item" data-page="suite" onclick="switchPage(this)">
+      <span class="icon">☰</span> Test Suite
+      <span class="nav-badge" id="tcCountBadge">—</span>
+    </div>
+    <div class="nav-item" data-page="reports" onclick="switchPage(this)">
+      <span class="icon">📊</span> Reports
+      <span class="nav-badge" id="reportCountBadge">—</span>
+    </div>
+    <div style="margin-top:auto;padding:16px;">
+      <div style="font-size:11px;color:var(--txt3);font-family:var(--mono);line-height:1.8">
+        python run.py --ui<br>
+        python run.py --suite smoke<br>
+        python run.py --tc TC_001<br>
+        python run.py --module Login
+      </div>
+    </div>
+  </nav>
+
+  <!-- ── Main Content ──────────────────────────────────────────── -->
+  <main class="main">
+
+    <!-- DASHBOARD PAGE -->
+    <div class="page active fade-in" id="page-dashboard">
+      <div style="font-size:22px;font-weight:700">Dashboard</div>
+
+      <div class="stats-row" id="statsRow">
+        <div class="stat-card"><div class="stat-num c-blue loading-shimmer" style="width:50px;margin:auto"></div><div class="stat-lbl">Total TCs</div></div>
+        <div class="stat-card"><div class="stat-num c-green loading-shimmer" style="width:50px;margin:auto"></div><div class="stat-lbl">Enabled</div></div>
+        <div class="stat-card"><div class="stat-num c-red loading-shimmer" style="width:50px;margin:auto"></div><div class="stat-lbl">Disabled</div></div>
+        <div class="stat-card"><div class="stat-num c-amber loading-shimmer" style="width:50px;margin:auto"></div><div class="stat-lbl">Reports</div></div>
+        <div class="stat-card"><div class="stat-num c-purple loading-shimmer" style="width:50px;margin:auto"></div><div class="stat-lbl">Modules</div></div>
+      </div>
+
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:20px">
+        <div class="card">
+          <div class="card-title">By Suite</div>
+          <div id="suiteBreakdown" style="display:flex;flex-direction:column;gap:10px"></div>
+        </div>
+        <div class="card">
+          <div class="card-title">By Module</div>
+          <div id="moduleBreakdown" style="display:flex;flex-direction:column;gap:10px"></div>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-title">Quick Run</div>
+        <div style="display:flex;gap:10px;flex-wrap:wrap">
+          <button class="btn-run" onclick="quickRun('smoke')" style="font-size:13px;padding:9px 20px">🔥 Smoke</button>
+          <button class="btn-run" onclick="quickRun('sanity')" style="font-size:13px;padding:9px 20px;background:linear-gradient(135deg,var(--green),#16a34a)">✅ Sanity</button>
+          <button class="btn-run" onclick="quickRun('regression')" style="font-size:13px;padding:9px 20px;background:linear-gradient(135deg,var(--accent2),#6d28d9)">🔄 Regression</button>
+          <button class="btn-run" onclick="quickRun('all')" style="font-size:13px;padding:9px 20px;background:linear-gradient(135deg,var(--amber),#d97706)">⚡ All Tests</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- RUNNER PAGE -->
+    <div class="page" id="page-runner">
+      <div style="font-size:22px;font-weight:700">Test Runner</div>
+
+      <div class="card">
+        <div class="card-title">Run Configuration</div>
+        <div class="run-panel">
+          <div class="run-group">
+            <div class="run-label">Run Type</div>
+            <div class="seg-ctrl">
+              <button class="seg-btn active" onclick="setRunType('suite',this)">Suite</button>
+              <button class="seg-btn" onclick="setRunType('tc',this)">Test ID</button>
+              <button class="seg-btn" onclick="setRunType('module',this)">Module</button>
+              <button class="seg-btn" onclick="setRunType('file',this)">File</button>
+            </div>
+
+            <!-- Suite selector -->
+            <div id="opt-suite">
+              <div class="run-label" style="margin-bottom:6px">Suite</div>
+              <select id="sel-suite">
+                <option value="all">All Enabled Tests</option>
+                <option value="smoke">🔥 Smoke</option>
+                <option value="sanity">✅ Sanity</option>
+                <option value="regression">🔄 Regression</option>
+              </select>
+            </div>
+
+            <!-- TC selector -->
+            <div id="opt-tc" style="display:none">
+              <div class="run-label" style="margin-bottom:6px">Test ID(s) <span style="color:var(--txt3)">(comma-separated)</span></div>
+              <input type="text" id="inp-tc" placeholder="TC_001  or  TC_001,TC_005,TC_009">
+            </div>
+
+            <!-- Module selector -->
+            <div id="opt-module" style="display:none">
+              <div class="run-label" style="margin-bottom:6px">Module</div>
+              <select id="sel-module">
+                <option value="login">Login</option>
+                <option value="signup">Signup</option>
+                <option value="productcategory">Product Category</option>
+                <option value="productdetails">Product Details</option>
+                <option value="checkout">Checkout</option>
+                <option value="contactus">Contact Us</option>
+                <option value="e2e">E2E Regression</option>
+              </select>
+            </div>
+
+            <!-- File selector -->
+            <div id="opt-file" style="display:none">
+              <div class="run-label" style="margin-bottom:6px">Test File</div>
+              <select id="sel-file"></select>
+            </div>
+
+            <div class="run-options" style="margin-top:4px">
+              <label class="toggle-wrap" onclick="toggleHeaded()">
+                <div class="toggle" id="headedToggle"></div>
+                <span>Headed browser</span>
+              </label>
+            </div>
+          </div>
+
+          <div class="run-group" style="justify-content:flex-end;align-items:flex-start;gap:12px">
+            <div style="background:var(--surface2);border:1px solid var(--border);border-radius:8px;padding:14px 18px;font-family:var(--mono);font-size:12px;color:var(--txt2);line-height:2;flex:1">
+              <div style="color:var(--txt3);font-size:10px;letter-spacing:1px;text-transform:uppercase;margin-bottom:8px">Equivalent CLI command</div>
+              <div id="cliPreview" style="color:var(--accent)">python run.py --suite all</div>
+            </div>
+            <button class="btn-run" id="btnRun" onclick="startRun()" style="width:100%;justify-content:center">
+              ▶ &nbsp;Run Tests
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Terminal -->
+      <div class="card">
+        <div class="term-toolbar">
+          <div style="display:flex;align-items:center;gap:12px">
+            <div class="term-dots">
+              <div class="term-dot td-red"></div>
+              <div class="term-dot td-amber"></div>
+              <div class="term-dot td-green"></div>
+            </div>
+            <div class="term-title">pytest output</div>
+          </div>
+          <div style="display:flex;align-items:center;gap:10px">
+            <div id="termSpinner" style="display:none"><div class="spinner"></div></div>
+            <button class="btn-sm" onclick="clearTerminal()">Clear</button>
+          </div>
+        </div>
+        <div class="terminal" id="terminal">
+          <span class="info">Ready. Configure a run above and press ▶ Run Tests.</span>
+        </div>
+      </div>
+    </div>
+
+    <!-- TEST SUITE PAGE -->
+    <div class="page" id="page-suite">
+      <div style="display:flex;align-items:center;justify-content:space-between">
+        <div style="font-size:22px;font-weight:700">Test Suite</div>
+        <div style="display:flex;gap:8px">
+          <input type="text" id="tcSearch" placeholder="Search tests…" style="width:200px" oninput="filterTable()">
+        </div>
+      </div>
+      <div class="filter-bar" id="suiteFilter">
+        <button class="filter-chip active" onclick="setSuiteFilter('all',this)">All</button>
+        <button class="filter-chip" onclick="setSuiteFilter('smoke',this)">Smoke</button>
+        <button class="filter-chip" onclick="setSuiteFilter('sanity',this)">Sanity</button>
+        <button class="filter-chip" onclick="setSuiteFilter('regression',this)">Regression</button>
+        <button class="filter-chip" onclick="setSuiteFilter('enabled',this)">Enabled Only</button>
+        <button class="filter-chip" onclick="setSuiteFilter('disabled',this)">Disabled</button>
+      </div>
+      <div class="card" style="padding:0">
+        <div class="tbl-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>ID</th><th>Test Name</th><th>Module</th>
+                <th>Suite(s)</th><th>Priority</th><th>Run</th><th>Actions</th>
+              </tr>
+            </thead>
+            <tbody id="tcTableBody">
+              <tr><td colspan="7" style="text-align:center;color:var(--txt3);padding:32px">Loading…</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+
+    <!-- REPORTS PAGE -->
+    <div class="page" id="page-reports">
+      <div style="font-size:22px;font-weight:700">Reports</div>
+      <div class="card">
+        <div class="card-title">Recent Runs</div>
+        <div class="reports-list" id="reportsList">
+          <div style="color:var(--txt3);font-size:13px">No reports yet. Run some tests to generate reports.</div>
+        </div>
+      </div>
+      <div class="card" style="display:none" id="reportFrame-card">
+        <div class="card-title" style="display:flex;justify-content:space-between">
+          <span>Report Viewer</span>
+          <button class="btn-sm" onclick="closeReport()">✕ Close</button>
+        </div>
+        <iframe id="reportFrame" style="width:100%;height:600px;border:none;border-radius:6px;background:#fff"></iframe>
+      </div>
+    </div>
+
+  </main>
+</div>
+
+<script>
+// ── State ────────────────────────────────────────────────────────────────────
+let runType   = 'suite';
+let headed    = false;
+let running   = false;
+let allTests  = [];
+let suiteFilter = 'all';
+
+// ── Clock ────────────────────────────────────────────────────────────────────
+function updateClock(){
+  document.getElementById('clockEl').textContent =
+    new Date().toLocaleTimeString('en-GB',{hour12:false});
+}
+setInterval(updateClock, 1000); updateClock();
+
+// ── Page switching ────────────────────────────────────────────────────────────
+function switchPage(el){
+  document.querySelectorAll('.nav-item').forEach(i=>i.classList.remove('active'));
+  document.querySelectorAll('.page').forEach(p=>p.classList.remove('active'));
+  el.classList.add('active');
+  const page = el.dataset.page;
+  document.getElementById('page-'+page).classList.add('active');
+  document.getElementById('page-'+page).classList.add('fade-in');
+  if(page==='suite') loadTests();
+  if(page==='reports') loadReports();
+}
+
+// ── Run type ──────────────────────────────────────────────────────────────────
+function setRunType(type, btn){
+  runType = type;
+  document.querySelectorAll('.seg-btn').forEach(b=>b.classList.remove('active'));
+  btn.classList.add('active');
+  ['suite','tc','module','file'].forEach(t=>{
+    const el = document.getElementById('opt-'+t);
+    if(el) el.style.display = t===type ? '' : 'none';
+  });
+  updateCLIPreview();
+}
+
+function toggleHeaded(){
+  headed = !headed;
+  const tog = document.getElementById('headedToggle');
+  tog.classList.toggle('on', headed);
+  updateCLIPreview();
+}
+
+function updateCLIPreview(){
+  let cmd = 'python run.py';
+  if(runType==='suite'){
+    const v = document.getElementById('sel-suite')?.value||'all';
+    cmd += ` --suite ${v}`;
+  } else if(runType==='tc'){
+    const v = document.getElementById('inp-tc')?.value.trim()||'TC_001';
+    cmd += ` --tc ${v}`;
+  } else if(runType==='module'){
+    const v = document.getElementById('sel-module')?.value||'login';
+    cmd += ` --module ${v}`;
+  } else if(runType==='file'){
+    const v = document.getElementById('sel-file')?.value||'test_login.py';
+    cmd += ` --file ${v}`;
+  }
+  if(headed) cmd += ' --headed';
+  document.getElementById('cliPreview').textContent = cmd;
+}
+
+document.addEventListener('change', e=>{
+  if(['sel-suite','sel-module','sel-file'].includes(e.target.id)) updateCLIPreview();
+});
+document.addEventListener('input', e=>{
+  if(e.target.id==='inp-tc') updateCLIPreview();
+});
+
+// ── Load test files ───────────────────────────────────────────────────────────
+fetch('/api/test-files').then(r=>r.json()).then(files=>{
+  const sel = document.getElementById('sel-file');
+  files.forEach(f=>{ const o=document.createElement('option'); o.value=f; o.textContent=f; sel.appendChild(o); });
+}).catch(()=>{});
+
+// ── Run ───────────────────────────────────────────────────────────────────────
+function buildPayload(){
+  const p = { run_type: runType, headed };
+  if(runType==='suite')  p.suite    = document.getElementById('sel-suite').value;
+  if(runType==='tc')     p.tc_ids   = document.getElementById('inp-tc').value.trim();
+  if(runType==='module') p.module   = document.getElementById('sel-module').value;
+  if(runType==='file')   p.filename = document.getElementById('sel-file').value;
+  return p;
+}
+
+async function startRun(){
+  if(running) return;
+  const term = document.getElementById('terminal');
+  term.innerHTML = '';
+  setRunning(true);
+
+  const payload = buildPayload();
+  const res = await fetch('/api/run', {
+    method:'POST', headers:{'Content-Type':'application/json'},
+    body: JSON.stringify(payload)
+  });
+  const data = await res.json();
+  if(data.error){ appendTerminal('❌ '+data.error+'\n','err'); setRunning(false); return; }
+
+  const es = new EventSource('/api/run/stream');
+  es.onmessage = e=>{
+    const line = JSON.parse(e.data);
+    if(line.includes('__EXIT__')){
+      const code = line.match(/__EXIT__(\d+)__/)?.[1];
+      appendTerminal(`\n── Finished (exit ${code}) ──\n`, code==='0'?'pass':'fail');
+      es.close(); setRunning(false);
+      setTimeout(loadReports, 1500);
+      return;
+    }
+    if(!line) return;
+    let cls = '';
+    if(/PASSED/.test(line)) cls='pass';
+    else if(/FAILED/.test(line)) cls='fail';
+    else if(/SKIPPED|SKIP/.test(line)) cls='skip';
+    else if(/ERROR/.test(line)) cls='err';
+    else if(/^[=$-]/.test(line.trim())) cls='info';
+    appendTerminal(line, cls);
+  };
+  es.onerror = ()=>{ es.close(); setRunning(false); };
+}
+
+function appendTerminal(text, cls=''){
+  const term = document.getElementById('terminal');
+  const span = document.createElement('span');
+  if(cls) span.className = cls;
+  span.textContent = text;
+  term.appendChild(span);
+  term.scrollTop = term.scrollHeight;
+}
+
+function clearTerminal(){
+  document.getElementById('terminal').innerHTML =
+    '<span class="info">Terminal cleared.</span>\n';
+}
+
+function setRunning(state){
+  running = state;
+  const btn  = document.getElementById('btnRun');
+  const dot  = document.getElementById('statusDot');
+  const txt  = document.getElementById('statusText');
+  const spin = document.getElementById('termSpinner');
+  btn.disabled = state;
+  btn.textContent = state ? '⏳  Running…' : '▶  Run Tests';
+  dot.className  = state ? 'status-dot running' : 'status-dot';
+  txt.textContent = state ? 'Running' : 'Idle';
+  spin.style.display = state ? '' : 'none';
+}
+
+function quickRun(suite){
+  switchPage(document.querySelector('[data-page="runner"]'));
+  document.getElementById('sel-suite').value = suite;
+  setRunType('suite', document.querySelectorAll('.seg-btn')[0]);
+  setTimeout(startRun, 120);
+}
+
+// ── Stats ─────────────────────────────────────────────────────────────────────
+async function loadStats(){
+  const s = await fetch('/api/stats').then(r=>r.json()).catch(()=>null);
+  if(!s) return;
+  const row = document.getElementById('statsRow');
+  row.innerHTML = `
+    <div class="stat-card"><div class="stat-num c-blue">${s.total}</div><div class="stat-lbl">Total TCs</div></div>
+    <div class="stat-card"><div class="stat-num c-green">${s.enabled}</div><div class="stat-lbl">Enabled</div></div>
+    <div class="stat-card"><div class="stat-num c-red">${s.disabled}</div><div class="stat-lbl">Disabled</div></div>
+    <div class="stat-card"><div class="stat-num c-amber">${s.report_count}</div><div class="stat-lbl">Reports</div></div>
+    <div class="stat-card"><div class="stat-num c-purple">${Object.keys(s.by_module).length}</div><div class="stat-lbl">Modules</div></div>
+  `;
+  document.getElementById('tcCountBadge').textContent = s.total;
+  document.getElementById('reportCountBadge').textContent = s.report_count;
+
+  const suiteColors = {smoke:'var(--red)',sanity:'var(--green)',regression:'var(--accent2)'};
+  const suiteEl = document.getElementById('suiteBreakdown');
+  suiteEl.innerHTML = Object.entries(s.by_suite).map(([k,v])=>{
+    const pct = Math.round(v/s.total*100);
+    return `<div>
+      <div style="display:flex;justify-content:space-between;font-size:12px;margin-bottom:4px">
+        <span style="text-transform:capitalize;font-weight:600">${k}</span>
+        <span style="font-family:var(--mono);color:var(--txt2)">${v} tests</span>
+      </div>
+      <div style="height:6px;background:var(--surface3);border-radius:3px;overflow:hidden">
+        <div style="height:100%;width:${pct}%;background:${suiteColors[k]||'var(--accent)'};border-radius:3px;transition:width .5s"></div>
+      </div>
+    </div>`;
+  }).join('');
+
+  const modEl = document.getElementById('moduleBreakdown');
+  modEl.innerHTML = Object.entries(s.by_module).map(([k,v])=>
+    `<div style="display:flex;align-items:center;justify-content:space-between;padding:6px 0;border-bottom:1px solid var(--border)">
+      <span style="font-size:13px">${k}</span>
+      <span style="font-family:var(--mono);font-size:12px;color:var(--accent)">${v}</span>
+    </div>`
+  ).join('');
+}
+loadStats();
+
+// ── Tests table ───────────────────────────────────────────────────────────────
+async function loadTests(){
+  const res = await fetch('/api/tests').catch(()=>null);
+  if(!res) return;
+  allTests = await res.json();
+  renderTable();
+}
+
+function renderTable(){
+  const search = document.getElementById('tcSearch').value.toLowerCase();
+  const rows = allTests.filter(r=>{
+    const q = search;
+    const matchSearch = !q || JSON.stringify(r).toLowerCase().includes(q);
+    const run = r.Run?.toUpperCase();
+    const suites = (r.Suite||'').toLowerCase();
+    let matchFilter = true;
+    if(suiteFilter==='enabled')    matchFilter = ['YES','Y','TRUE'].includes(run);
+    else if(suiteFilter==='disabled') matchFilter = !['YES','Y','TRUE'].includes(run);
+    else if(suiteFilter!=='all')   matchFilter = suites.includes(suiteFilter);
+    return matchSearch && matchFilter;
+  });
+
+  const tbody = document.getElementById('tcTableBody');
+  if(!rows.length){
+    tbody.innerHTML='<tr><td colspan="7" style="text-align:center;color:var(--txt3);padding:24px">No tests match</td></tr>';
+    return;
+  }
+  tbody.innerHTML = rows.map(r=>{
+    const runYes = ['YES','Y','TRUE'].includes(r.Run?.toUpperCase());
+    const suites = (r.Suite||'').split(',').map(s=>s.trim()).filter(Boolean)
+      .map(s=>`<span class="suite-tag">${s}</span>`).join('');
+    const pri = (r.Priority||'P2').toUpperCase();
+    return `<tr>
+      <td><span class="tc-id">${r.TestID||''}</span></td>
+      <td style="font-weight:500">${r.TestName||''}</td>
+      <td style="color:var(--txt2);font-size:12px">${r.Module||''}</td>
+      <td>${suites}</td>
+      <td><span class="badge b-${pri.toLowerCase()}">${pri}</span></td>
+      <td>
+        <button class="run-toggle-btn ${runYes?'yes':'no'}" onclick="toggleTC('${r.TestID}','${runYes?'NO':'YES'}',this)">
+          ${runYes?'YES':'NO'}
+        </button>
+      </td>
+      <td>
+        <button class="btn-sm" onclick="runSingleTC('${r.TestID}')">▶ Run</button>
+      </td>
+    </tr>`;
+  }).join('');
+}
+
+function filterTable(){ renderTable(); }
+function setSuiteFilter(f, btn){
+  suiteFilter = f;
+  document.querySelectorAll('.filter-chip').forEach(c=>c.classList.remove('active'));
+  btn.classList.add('active');
+  renderTable();
+}
+
+async function toggleTC(tcId, newRun, btn){
+  const res = await fetch('/api/toggle-run', {
+    method:'POST', headers:{'Content-Type':'application/json'},
+    body: JSON.stringify({tc_id:tcId, run:newRun})
+  });
+  const d = await res.json();
+  if(d.success){
+    btn.textContent = newRun;
+    btn.className = `run-toggle-btn ${newRun==='YES'?'yes':'no'}`;
+    // update local state
+    const t = allTests.find(t=>t.TestID===tcId);
+    if(t) t.Run = newRun;
+    loadStats();
+  }
+}
+
+function runSingleTC(tcId){
+  switchPage(document.querySelector('[data-page="runner"]'));
+  document.getElementById('inp-tc').value = tcId;
+  setRunType('tc', document.querySelectorAll('.seg-btn')[1]);
+  setTimeout(startRun, 120);
+}
+
+// ── Reports ───────────────────────────────────────────────────────────────────
+async function loadReports(){
+  const reports = await fetch('/api/reports').then(r=>r.json()).catch(()=>[]);
+  document.getElementById('reportCountBadge').textContent = reports.length;
+  const el = document.getElementById('reportsList');
+  if(!reports.length){
+    el.innerHTML='<div style="color:var(--txt3);font-size:13px">No reports yet. Run some tests first.</div>';
+    return;
+  }
+  el.innerHTML = reports.map(r=>`
+    <div class="report-row">
+      <div class="report-icon">📄</div>
+      <div>
+        <div class="report-label">${r.label}</div>
+        <div class="report-name">${r.name}</div>
+      </div>
+      <div class="report-actions">
+        <button class="btn-sm" onclick="openReport('${r.name}')">👁 View</button>
+        <a href="/api/reports/${r.name}" download class="btn-sm" style="text-decoration:none;display:inline-block">⬇ Download</a>
+      </div>
+    </div>`).join('');
+}
+
+function openReport(name){
+  document.getElementById('reportFrame-card').style.display = '';
+  document.getElementById('reportFrame').src = `/api/reports/${name}`;
+  document.getElementById('reportFrame-card').scrollIntoView({behavior:'smooth'});
+}
+
+function closeReport(){
+  document.getElementById('reportFrame-card').style.display = 'none';
+  document.getElementById('reportFrame').src = '';
+}
+
+loadReports();
+</script>
+</body>
+</html>

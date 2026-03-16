@@ -1,0 +1,9 @@
+# config/config.yaml
+base_url: "https://automationexercise.com"
+browser: "chromium"          # chromium | firefox | webkit
+headless: false
+slow_mo: 0                   # ms between actions (0 = fastest)
+timeout: 30000               # default element timeout ms
+screenshot_on_failure: true
+video_on_failure: false
+reports_dir: "reports"
